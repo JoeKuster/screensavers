@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en" data-site="joekuster" data-theme="dark" data-intensity="loud" data-glitch="on" data-background="nexus">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Nexus Particles</title><style>:root {
+  color-scheme: dark;
+  --bg-0: #050510; --bg-1: #0a0a18; --bg-2: #11111f; --bg-3: #1a1a2e;
+  --fg-0: #e8e8f5; --fg-1: #b8b8d0; --fg-2: #9090a8; --fg-3: #7878a0;
+  --accent-1: rgb(150, 100, 255); --accent-1-rgb: 150, 100, 255;
+  --accent-2: rgb(90, 179, 255);  --accent-2-rgb: 90, 179, 255;
+  --status-ok: #00ff88; --status-warn: #ffaa00;
+  --grid-line: rgba(140, 80, 255, 0.06);
+  --scanline-opacity: 0.1; --glitch-strength: 1.6; --noise-opacity: 0.04;
+  --font-display: 'Rajdhani', 'Oswald', system-ui, sans-serif;
+  --font-body: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --duration-fast: 100ms; --duration-base: 200ms; --duration-slow: 400ms;
+  --easing: cubic-bezier(0.2, 0, 0, 1);
+  --clip: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  --clip-sm: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 11rem; }
+html, body { margin: 0; padding: 0; overflow-x: hidden; }
+body {
+  background: var(--bg-0); color: var(--fg-0);
+  font-family: var(--font-body); line-height: 1.6; min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+/* ---------- atmosphere ---------- */
+.bg-particles, .bg-layer { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+.bg-vignette {
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(var(--accent-1-rgb), .22), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 90% 100%, rgba(var(--accent-2-rgb), .16), transparent 60%),
+    radial-gradient(ellipse 120% 80% at 50% 50%, transparent 55%, rgba(0,0,0,.65) 100%);
+}
+/* Amplification: synthwave horizon floor, perspective grid receding to a neon line. */
+.bg-horizon { top: auto; height: 42vh; perspective: 340px; overflow: hidden; opacity: .55;
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 95%); mask-image: linear-gradient(to top, #000 10%, transparent 95%); }
+.bg-horizon::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-1-rgb), .9), rgba(var(--accent-2-rgb), .9), transparent);
+  box-shadow: 0 0 24px 4px rgba(var(--accent-1-rgb), .45); }
+.bg-floor { position: absolute; left: -50%; right: -50%; top: 0; height: 200%;
+  transform-origin: top center; transform: rotateX(62deg);
+  background-image:
+    linear-gradient(rgba(var(--accent-1-rgb), .55) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--accent-2-rgb), .45) 1px, transparent 1px);
+  background-size: 64px 64px; animation: floor 3.2s linear infinite; }
+@keyframes floor { to { background-position: 0 64px, 0 0; } }
+.bg-noise { opacity: var(--noise-opacity); mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.6 0'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>"); }
+.bg-scanlines { z-index: 9000; background: repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(0,0,0,var(--scanline-opacity)) 2px, rgba(0,0,0,var(--scanline-opacity)) 3px); }
+.bg-crt-flicker { z-index: 9001; background: rgba(var(--accent-2-rgb), .018); animation: flicker 6s steps(20) infinite; }
+@keyframes flicker { 0%,100% { opacity: .4 } 50% { opacity: .8 } 72% { opacity: .3 } 82% { opacity: .7 } }
+/* Rolling interference band. */
+.bg-glitch-band { z-index: 9002; height: 18vh; top: -20vh; bottom: auto;
+  background: linear-gradient(to bottom, transparent, rgba(var(--accent-2-rgb), .05) 45%, rgba(var(--accent-1-rgb), .07) 55%, transparent);
+  animation: band 9s linear infinite; }
+@keyframes band { 0% { transform: translateY(0) } 100% { transform: translateY(140vh) } }
+
+
+.bg-particles { width: 100vw; height: 100vh; }
+[data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { animation-play-state: paused !important; }
+[data-motion="off"] { scroll-behavior: auto; }/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .bg-crt-flicker, .bg-glitch-band { display: none; }
+  html { scroll-behavior: auto; }
+}
+
+</style></head><body>
+  <canvas class="bg-particles" aria-hidden="true"></canvas>
+  <div class="bg-layer bg-vignette" aria-hidden="true"></div>
+  <div class="bg-layer bg-horizon" aria-hidden="true"><div class="bg-floor"></div></div>
+  <div class="bg-layer bg-noise" aria-hidden="true"></div>
+  <div class="bg-layer bg-scanlines" aria-hidden="true"></div>
+  <div class="bg-layer bg-crt-flicker" aria-hidden="true"></div>
+  <div class="bg-layer bg-glitch-band" aria-hidden="true"></div>
+
+
+<script>
+(() => {
+  'use strict';
+  var root = document.documentElement;
+  var canvas = document.querySelector('.bg-particles');
+  var ctx = canvas.getContext('2d');
+  var paused = false, colorMode = 'dark';
+  var media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var W = 1, H = 1, time = 0, raf = 0, last = null;
+  var nodes = [], jellies = [];
+  var mouse = { x: -9999, y: -9999, active: false };
+  var cyan = '68, 218, 244', violet = '172, 116, 255', pink = '249, 116, 218';
+  // Nexus particle palette (owner 2026-10-08): a spread of theme colours, weighted so cyan and violet still lead.
+  // Nodes keep a palette index so a colour-mode switch recolours them in place.
+  var PAL = [], PAL_WEIGHTS = [30, 24, 14, 12, 12, 8];
+  function setPalette() {
+    PAL = colorMode === 'light'
+      ? ['0, 100, 139', '106, 52, 184', '166, 42, 122', '122, 120, 0', '0, 122, 66', '168, 76, 0']
+      : [cyan, violet, pink, '234, 255, 0', '0, 255, 136', '255, 150, 60'];
+  }
+  function pickColor() {
+    var total = 0, i;
+    for (i = 0; i < PAL_WEIGHTS.length; i++) total += PAL_WEIGHTS[i];
+    var roll = Math.random() * total;
+    for (i = 0; i < PAL_WEIGHTS.length; i++) { roll -= PAL_WEIGHTS[i]; if (roll < 0) return i; }
+    return 0;
+  }
+  function mix(a, b, f) {
+    var x = a.split(','), y = b.split(',');
+    return [0, 1, 2].map(function (k) { return Math.round(+x[k] + (+y[k] - +x[k]) * f); }).join(', ');
+  }
+  var TAU = Math.PI * 2;
+  function rgba(c, a) { return 'rgba(' + c + ',' + a + ')'; }
+  // A link fades from one node's colour into the other's (a violet dot and a yellow dot blend through the middle).
+  function gradLine(p, q, a, width) {
+    var g = ctx.createLinearGradient(p.x, p.y, q.x, q.y);
+    g.addColorStop(0, rgba(PAL[p.ci], a)); g.addColorStop(1, rgba(PAL[q.ci], a));
+    ctx.strokeStyle = g; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function moving() { return !paused && !media.matches; }
+  function dot(x, y, r, c, a) {
+    ctx.fillStyle = rgba(c, a); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  }
+  function line(points, c, a, width) {
+    ctx.strokeStyle = rgba(c, a); ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y);
+    for (var k = 1; k < points.length; k++) ctx.lineTo(points[k].x, points[k].y);
+    ctx.stroke();
+  }
+  function near(x, y, radius) {
+    return mouse.active && moving() ? Math.max(0, 1 - Math.hypot(x - mouse.x, y - mouse.y) / radius) : 0;
+  }
+  function populate() {
+    nodes = []; jellies = [];
+    var n = clamp(Math.round(W * H / 14000), 35, 105);
+    for (var i = 0; i < n; i++) nodes.push({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 18, vy: (Math.random() - 0.5) * 18, r: 1 + Math.random() * 1.8, ci: pickColor() });
+  }
+  function resize() {
+    W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+    // Cap total backing-store pixels as well as DPR for ultrawide displays.
+    var dpr = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(3600000 / (W * H)));
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    populate(); render(0);
+  }
+  function drawNexus(dt) {
+    nodes.forEach(function (p, i) {
+      var pull = near(p.x, p.y, 220);
+      if (dt) {
+        p.x = (p.x + p.vx * dt + (mouse.x - p.x) * pull * dt * 0.045 + W) % W;
+        p.y = (p.y + p.vy * dt + (mouse.y - p.y) * pull * dt * 0.045 + H) % H;
+      }
+      dot(p.x, p.y, p.r + 1.6, PAL[p.ci], 0.14);
+      dot(p.x, p.y, p.r, PAL[p.ci], 0.75);
+      for (var k = i + 1; k < nodes.length; k++) {
+        var q = nodes[k], dx = p.x - q.x, dy = p.y - q.y;
+        if (dx * dx + dy * dy >= 170 * 170) continue;
+        var distance = Math.hypot(dx, dy);
+        if (distance < 170) {
+          gradLine(p, q, 0.34 * (1 - distance / 170), 0.8);
+          if ((i + k) % 19 === 0) {
+            var f = (time * 0.23 + i * 0.11) % 1;
+            dot(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, 1.7, mix(PAL[p.ci], PAL[q.ci], f), 0.9);
+          }
+        }
+      }
+      if (pull) line([p, mouse], PAL[p.ci], pull * 0.45, 0.8);
+    });
+  }
+  function render(dt) {
+    root.dataset.renderer = 'canvas';
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    drawNexus(dt);
+  }
+  function frame(now) {
+    raf = 0;
+    if (!moving() || document.hidden) { last = null; return; }
+    if (last === null) last = now;
+    var elapsed = now - last;
+    if (elapsed > 0) {
+      var dt = Math.min(elapsed / 1000, 0.07); last = now; time += dt; render(dt);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function sync() {
+    cancelAnimationFrame(raf); raf = 0; last = null;
+    root.dataset.motion = moving() && !document.hidden ? 'on' : 'off';
+    render(0);
+    if (moving() && !document.hidden) raf = requestAnimationFrame(frame);
+  }
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch' || !moving()) return;
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true;
+  }, { passive: true });
+  function leave() { mouse.active = false; }
+  document.addEventListener('mouseleave', leave);
+  window.addEventListener('blur', leave);
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', function () { leave(); sync(); });
+  function motionChanged() { leave(); sync(); }
+  if (media.addEventListener) media.addEventListener('change', motionChanged);
+  else if (media.addListener) media.addListener(motionChanged);
+  setPalette(); sync(); resize();
+})();
+</script></body></html>
