@@ -1,10 +1,20 @@
-# Public release checklist
+# Release process
 
-**Current state: private distribution only.** The source and screenshots are prepared for a later public release. Changing visibility or granting a public license is a separate decision.
+Joe Kuster approved the public release of the repository and cleared the Portal-derived scene and artwork under [Zero-Clause BSD](../LICENSE). See the [third-party notices](../THIRD_PARTY_NOTICES.md) for source provenance and Microsoft dependency terms.
 
-- [ ] **Clear rights and choose a license.** The Canvas and CSS scene was adapted from the author's private Personal Portal. Record clearance of rights to the imported code and artwork, including screenshots, before adding a root `LICENSE`. MIT is a suggested permissive option if the owner wants broad reuse; no license is granted by this suggestion. See [provenance and third-party notices](../THIRD_PARTY_NOTICES.md).
-- [ ] **Decide on vendor files.** The current download includes no Microsoft binaries. Keep using Microsoft-hosted SDK/runtime downloads, or verify the exact redistribution grant and required notices before changing the package contents.
-- [ ] **Decide how to sign releases.** The current `.scr` is unsigned. If distributing to the public, decide whether to obtain and use a public Authenticode signing identity; document the actual signing status and Windows reputation caveats either way.
-- [ ] **Exercise the public install path.** Use fresh Windows x64 and Arm64 VMs, obtain dependencies from Microsoft, verify the checksum, test installation without elevation, preview, idle launch, keyboard/mouse dismissal, and removal. Check scaling, multi-monitor mode, and reduced motion. The prior Windows smoke test was on Arm64; do not equate it with a clean-machine matrix.
-- [ ] **Review everything that will become public.** Inspect complete Git history, release assets, screenshots and image metadata, author addresses, repository settings, and links for private or personal information. Commit the final license and publish release notes/checksums from the reviewed source.
-- [ ] **Approve the visibility change explicitly.** Confirm that existing private issues, discussions, release assets and code history are suitable to expose. Only then change visibility.
+## Build and publish
+
+1. Update `nexus-particles/VERSION`, the Windows assembly and file versions in `nexus-particles/src/NexusSaver.cs`, the install command example, and `CHANGELOG.md`.
+2. Open a pull request and wait for [Nexus Particles CI](../.github/workflows/nexus-particles.yml). It checks animation cadence, builds the saver on a Windows x64 runner, verifies ZIP contents and checksum, exercises repeat SDK setup, and runs the hosted-preview and exit smoke test. Review the artifacts and Windows test output before merging.
+3. Merging to `main` builds and validates the merge commit before publishing an absent version tag as a stable GitHub release. The release job has repository-content write access. The build and test job has read-only access. The workflow can also be run manually from `main`. Use a new version for a corrected release.
+4. Verify the stable tag points to the reviewed commit. Check the release ZIP and `SHA256SUMS.txt`. GitHub uploads the two files before publishing the release.
+
+## Interactive Windows checks
+
+For changes to install or render behavior, run the [install and removal guide](../nexus-particles/INSTALL.md) on a fresh Windows 11 x64 desktop and on Windows 11 Arm64 using x64 emulation. Confirm Windows Settings preview, idle launch, input dismissal, high DPI, multiple monitors, and reduced motion. Record the OS and architecture tested. GitHub's automated hosted-preview check runs on Windows Server x64. The 1.1.0 preview was previously exercised on Windows 11 Arm64.
+
+## Signing and dependencies
+
+The stable GitHub distribution is unsigned. Authenticode signing would establish a verified publisher identity. Microsoft SmartScreen reputation can take time to build, and Windows or device policy may block execution. See [Microsoft's signing and reputation guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+
+The release ZIP contains only project files. The setup script retrieves the Microsoft WebView2 SDK libraries directly from NuGet, and users obtain the runtime from Microsoft. Keep those SDK and runtime terms with the provenance record when changing dependencies.

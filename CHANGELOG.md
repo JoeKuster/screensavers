@@ -1,5 +1,11 @@
 # Changelog
 
+## Nexus Particles 1.2.0
+
+- First stable distribution under Zero-Clause BSD.
+- Ships a Windows x64 ZIP, SHA-256 checksum, installation instructions, and a script that fetches the required SDK libraries from Microsoft's NuGet feed.
+- Adds a Windows release workflow that compiles the saver, tests the packaged setup and hosted preview, and attaches the verified ZIP and checksum to the release.
+
 ## Nexus Particles 1.1.0
 
 - Draws on the display's animation clock rather than at a fixed 30 Hz.

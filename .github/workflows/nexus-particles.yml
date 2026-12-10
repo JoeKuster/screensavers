@@ -1,0 +1,129 @@
+name: Nexus Particles
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Test animation cadence
+        run: node nexus-particles/tests/test-cadence.cjs nexus-particles/src/scene.html
+
+      - name: Compile and package the x64 saver
+        id: package
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath nexus-particles/VERSION -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version.' }
+          $sdk = Join-Path $env:RUNNER_TEMP 'nexus-webview2-sdk'
+          $build = Join-Path $env:RUNNER_TEMP 'nexus-build'
+          ./nexus-particles/Get-WebView2Sdk.ps1 -Destination $sdk
+          python nexus-particles/build.py --sdk $sdk --out $build
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed.' }
+
+          $package = 'Nexus-Particles-' + $version + '-win-x64.zip'
+          $null = New-Item -ItemType Directory dist, staging
+          Copy-Item (Join-Path $build 'Nexus Particles.scr') staging
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, nexus-particles/Get-WebView2Sdk.ps1 staging
+          Copy-Item nexus-particles/INSTALL.md staging
+          Compress-Archive -Path staging/* -DestinationPath "dist/$package"
+          $hash = (Get-FileHash -LiteralPath "dist/$package" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath dist/SHA256SUMS.txt -Value "$hash  $package" -Encoding ascii
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Test release ZIP on Windows
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          $zip = "dist/Nexus-Particles-$env:VERSION-win-x64.zip"
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+          $expected = ((Get-Content -LiteralPath dist/SHA256SUMS.txt -Raw) -split '\s+')[0]
+          if ($actual -ne $expected) { throw 'ZIP checksum mismatch.' }
+
+          Expand-Archive -LiteralPath $zip -DestinationPath smoke
+          $expectedFiles = @('Get-WebView2Sdk.ps1', 'INSTALL.md', 'LICENSE', 'Nexus Particles.scr', 'THIRD_PARTY_NOTICES.md')
+          $actualFiles = Get-ChildItem -LiteralPath smoke -Name
+          if (Compare-Object $expectedFiles $actualFiles) { throw 'Unexpected files in release ZIP.' }
+
+          $webview = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*' -ErrorAction SilentlyContinue |
+            Where-Object { $_.name -eq 'Microsoft Edge WebView2 Runtime' -and $_.pv -and $_.pv -ne '0.0.0.0' }
+          if (-not $webview) {
+            $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer -TimeoutSec 90
+            $signature = Get-AuthenticodeSignature -FilePath $installer
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation(?:,|$)') {
+              throw 'WebView2 runtime installer does not have a valid Microsoft signature.'
+            }
+            $install = Start-Process -FilePath $installer -ArgumentList '/silent', '/install' -PassThru -Wait
+            if ($install.ExitCode -ne 0) { throw "WebView2 installation failed with code $($install.ExitCode)." }
+          }
+
+          ./smoke/Get-WebView2Sdk.ps1 -Destination smoke
+          ./smoke/Get-WebView2Sdk.ps1 -Destination smoke
+          ./nexus-particles/tests/Smoke-Windows.ps1 -Saver './smoke/Nexus Particles.scr' -Version $env:VERSION
+
+      - name: Upload the verified release files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nexus-particles-windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: nexus-particles-release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nexus-particles-windows
+          path: dist
+
+      - name: Publish stable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TARGET: ${{ github.sha }}
+        shell: bash
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="nexus-particles-v$VERSION"
+          if gh release view "$tag" --json isDraft,isPrerelease > release.json 2>/dev/null; then
+            jq -e '.isDraft == false and .isPrerelease == false' release.json > /dev/null
+            echo "$tag is already published."
+            exit 0
+          fi
+          package="Nexus-Particles-$VERSION-win-x64.zip"
+          (cd dist && sha256sum --check SHA256SUMS.txt)
+          cat > release-notes.md <<'NOTES'
+          Download the Windows x64 ZIP and SHA256SUMS.txt. Verify the ZIP, extract it to a permanent folder, and follow INSTALL.md. The WebView2 setup script fetches the pinned SDK libraries directly from Microsoft. Install the Microsoft Edge WebView2 Evergreen Runtime separately if needed.
+
+          The .scr and setup script are unsigned. Windows SmartScreen, Smart App Control, or organizational policy may warn or block execution. Follow your device's security policy.
+
+          Project source and artwork are licensed under Zero-Clause BSD. Microsoft components are available separately under Microsoft's terms.
+          NOTES
+          gh release create "$tag" "dist/$package" dist/SHA256SUMS.txt \
+            --target "$TARGET" --title "Nexus Particles $VERSION" --notes-file release-notes.md
