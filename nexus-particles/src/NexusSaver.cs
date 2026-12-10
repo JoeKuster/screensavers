@@ -13,8 +13,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Nexus Particles")]
 [assembly: AssemblyDescription("Personal Portal - Nexus Particles Screen Saver")]
 [assembly: AssemblyProduct("Nexus Particles")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace NexusScreenSaver {
     internal static class Native {
