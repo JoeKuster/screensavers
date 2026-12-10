@@ -10,7 +10,7 @@ You need Windows 11 with x64 support (including Windows 11 Arm64 with x64 emulat
 
 2. Extract the ZIP to a permanent local folder you own, such as a folder under `%LOCALAPPDATA%`. Open PowerShell in that folder. The program and setup script are unsigned. Windows SmartScreen, Smart App Control, PowerShell execution policy, or organizational policy may warn or block execution. Follow your device's policy. The checksum verifies the ZIP against the published release.
 
-3. Run this command in the extracted folder to obtain the three SDK libraries directly from Microsoft's NuGet feed.
+3. Run this command in the extracted folder to obtain the three SDK libraries directly from Microsoft's NuGet feed and verify their SHA-256 hashes.
 
    ```powershell
    .\Get-WebView2Sdk.ps1 -Destination .

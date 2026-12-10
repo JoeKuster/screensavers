@@ -40,9 +40,19 @@ try {
         (Join-Path $sdk 'runtimes/win-x64/native/WebView2Loader.dll')
     )
 
+    # Hashes from the official NuGet package for this version and architecture.
+    $hashes = @{
+        'Microsoft.Web.WebView2.Core.dll' = '7c269af2b6ff690bcb65d7812db82843112b9bc0dcdf5b304e99255996a8c1b4'
+        'Microsoft.Web.WebView2.WinForms.dll' = '4f5d619636a3121bf5f35cc5d1111196be62ae2ef568318cd07b9c02c3f7a3b9'
+        'WebView2Loader.dll' = '1f278b330448cefccfbc2691fae525b9dfd47e4768f1286857e45ea0df07ff3f'
+    }
     $pending = foreach ($source in $sources) {
-        $expected = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
-        $target = Join-Path $destinationPath ([IO.Path]::GetFileName($source))
+        $name = [IO.Path]::GetFileName($source)
+        $expected = $hashes[$name]
+        if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $expected) {
+            throw "The downloaded SDK library '$name' did not match its pinned SHA-256 hash."
+        }
+        $target = Join-Path $destinationPath $name
         if (Test-Path -LiteralPath $target) {
             if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $expected) {
                 throw "A different file already exists at '$target'. Use a fresh folder."

@@ -20,7 +20,19 @@ using System.Runtime.InteropServices;
 
 public static class ScreenSaverPreview {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, IntPtr className, IntPtr title);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    public static bool ContainsChildFromProcess(IntPtr parent, uint processId) {
+        IntPtr child = IntPtr.Zero;
+        while ((child = FindWindowEx(parent, child, IntPtr.Zero, IntPtr.Zero)) != IntPtr.Zero) {
+            uint owner;
+            if (GetWindowThreadProcessId(child, out owner) != 0 && owner == processId) return true;
+        }
+        return false;
+    }
 }
 '@
 
@@ -58,10 +70,7 @@ try {
         if ($child.HasExited) {
             throw "The screen saver exited during preview with code $($child.ExitCode)."
         }
-        if (-not $attached) {
-            $attached = [ScreenSaverPreview]::FindWindowEx(
-                $handle, [IntPtr]::Zero, $null, 'Nexus Particles') -ne [IntPtr]::Zero
-        }
+        $attached = [ScreenSaverPreview]::ContainsChildFromProcess($handle, $child.Id)
         Start-Sleep -Milliseconds 100
     } while ($clock.Elapsed.TotalSeconds -lt 18)
 
@@ -79,6 +88,7 @@ finally {
         $child.Dispose()
     }
     if ((Test-Path -LiteralPath $logPath) -and (Get-Item -LiteralPath $logPath).LastWriteTimeUtc -gt $start) {
-        throw "The screen saver logged a renderer error (see $logPath on the test host)."
+        $diagnostic = Get-Content -LiteralPath $logPath -Raw
+        throw "The screen saver logged a renderer error: $diagnostic"
     }
 }
